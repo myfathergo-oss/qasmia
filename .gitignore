@@ -17,6 +17,9 @@ backend/qasmia.db-wal
 backend/.env
 .env
 
+# Frontend production env (contains backend URL - safe to commit)
+# frontend/.env.production
+
 # Logs
 *.log
 npm-debug.log*

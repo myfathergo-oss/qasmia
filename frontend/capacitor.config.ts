@@ -1,15 +1,19 @@
 import { CapacitorConfig } from '@capacitor/cli'
 
+// Production backend URL (Railway deployment)
+// Update VITE_API_URL in frontend build if backend URL changes
+const BACKEND_URL = 'https://qasmia-production.up.railway.app'
+
 const config: CapacitorConfig = {
   appId:    'com.madrasa.qasmia',
   appName:  'Qasmia',
   webDir:   'dist',
   server: {
-    url: 'http://192.168.100.13:5173',   // same WiFi pe backend
-    cleartext: true,
+    url: BACKEND_URL,
+    cleartext: false,
   },
   android: {
-    allowMixedContent: true,
+    allowMixedContent: false,
     backgroundColor: '#26346F',
   },
   plugins: {

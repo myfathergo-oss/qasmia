@@ -36,9 +36,8 @@ authRouter.post('/login',
       `SELECT class_id FROM teacher_assignments WHERE ustad_id = $1`, [user.id]
     )
 
-    const token = jwt.sign({ sub: user.id }, process.env.JWT_SECRET!, {
-      expiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
-    })
+    const expiresIn = (process.env.JWT_EXPIRES_IN ?? '7d') as `${number}${'s'|'m'|'h'|'d'|'w'|'y'}` | number
+    const token = jwt.sign({ sub: user.id }, process.env.JWT_SECRET!, { expiresIn })
 
     res.json({
       success: true,

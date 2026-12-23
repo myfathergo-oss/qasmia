@@ -4,6 +4,8 @@ import { body, validationResult } from 'express-validator'
 import { query, queryOne, getNextSeq } from '../db/index'
 import { authenticate, isAdmin, isAdminOrUstad, AuthRequest } from '../middleware/auth'
 
+const usePg = (process.env.DATABASE_URL ?? '').startsWith('postgresql://')
+
 export const studentsRouter = Router()
 studentsRouter.use(authenticate)
 
@@ -23,12 +25,28 @@ studentsRouter.get('/', isAdminOrUstad, async (req: AuthRequest, res: Response) 
 
   // Ustads only see their assigned classes
   if (req.user!.role === 'ustad') {
-    sql += ` AND s.class_id = ANY($${i++})`
-    params.push(req.user!.assignedClasses)
+    if (usePg) {
+      sql += ` AND s.class_id = ANY($${i++})`
+      params.push(req.user!.assignedClasses)
+    } else {
+      if (req.user!.assignedClasses.length === 0) {
+        return res.json({ success: true, data: { items: [], total: 0, page: parseInt(page), pageSize: parseInt(pageSize), totalPages: 0 } })
+      }
+      const placeholders = req.user!.assignedClasses.map(() => `$${i++}`).join(',')
+      sql += ` AND s.class_id IN (${placeholders})`
+      params.push(...req.user!.assignedClasses)
+    }
   }
   if (classId)              { sql += ` AND s.class_id = $${i++}`;          params.push(classId) }
   if (status !== 'all')     { sql += ` AND s.enrollment_status = $${i++}`; params.push(status) }
-  if (search)               { sql += ` AND (s.full_name ILIKE $${i} OR s.student_id ILIKE $${i++})`; params.push(`%${search}%`) }
+  if (search) {
+    if (usePg) {
+      sql += ` AND (s.full_name ILIKE $${i} OR s.student_id ILIKE $${i++})`
+    } else {
+      sql += ` AND (LOWER(s.full_name) LIKE LOWER($${i}) OR LOWER(s.student_id) LIKE LOWER($${i++}))`
+    }
+    params.push(`%${search}%`)
+  }
 
   const countRow = await queryOne<{ count: string }>(`SELECT COUNT(*) FROM (${sql}) t`, params)
   const total    = parseInt(countRow?.count ?? '0')
@@ -45,7 +63,7 @@ studentsRouter.post('/',
   isAdmin,
   body('fullName').trim().notEmpty().withMessage('Full name is required'),
   body('guardianName').trim().notEmpty().withMessage('Guardian name is required'),
-  body('classId').isUUID().withMessage('Valid class ID required'),
+  body('classId').notEmpty().withMessage('Class ID required'),
   body('loginPassword').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
   async (req: AuthRequest, res: Response) => {
     const errors = validationResult(req)

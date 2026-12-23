@@ -3,6 +3,8 @@ import { body, validationResult } from 'express-validator'
 import { query, queryOne } from '../db/index'
 import { authenticate, isAdminOrUstad, AuthRequest } from '../middleware/auth'
 
+const usePg = (process.env.DATABASE_URL ?? '').startsWith('postgresql://')
+
 export const attendanceRouter = Router()
 attendanceRouter.use(authenticate)
 
@@ -64,6 +66,11 @@ attendanceRouter.post('/bulk',
 // GET /api/attendance/summary?classId=&month=
 attendanceRouter.get('/summary', isAdminOrUstad, async (req: AuthRequest, res: Response) => {
   const { classId, month } = req.query as Record<string,string>
+  const targetMonth = month ?? new Date().toISOString().slice(0,7)
+  const monthFilter = usePg
+    ? `TO_CHAR(a.date,'YYYY-MM') = $2`
+    : `strftime('%Y-%m', a.date) = $2`
+
   const rows = await query(`
     SELECT s.id, s.full_name, s.student_id AS student_id_code,
       COUNT(*) FILTER (WHERE a.status = 'present') AS present_days,
@@ -72,9 +79,9 @@ attendanceRouter.get('/summary', isAdminOrUstad, async (req: AuthRequest, res: R
       COUNT(*) FILTER (WHERE a.status = 'approved_leave') AS leave_days,
       COUNT(*) AS total_records
     FROM students s
-    LEFT JOIN attendance a ON a.student_id = s.id AND TO_CHAR(a.date,'YYYY-MM') = $2
+    LEFT JOIN attendance a ON a.student_id = s.id AND ${monthFilter}
     WHERE s.class_id = $1
     GROUP BY s.id ORDER BY s.full_name
-  `, [classId, month ?? new Date().toISOString().slice(0,7)])
+  `, [classId, targetMonth])
   res.json({ success: true, data: rows })
 })

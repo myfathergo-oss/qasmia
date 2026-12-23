@@ -29,7 +29,7 @@ export async function queryOne<T = any>(sql: string, params?: any[]): Promise<T 
 export async function getNextSeq(name: string): Promise<string> {
   if (usePg) {
     const pgPool = require('./pool')
-    const row = await pgPool.queryOne<{ nextval: string }>(`SELECT nextval('${name}')`)
+    const row = await pgPool.queryOne(`SELECT nextval('${name}') AS nextval`) as { nextval: string } | null
     return row?.nextval ?? '1'
   }
   return nextSeq(name)

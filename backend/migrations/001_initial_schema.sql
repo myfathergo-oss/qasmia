@@ -8,7 +8,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pg_trgm";
 
 -- ── Roles & Users ─────────────────────────────────────────────
-CREATE TYPE user_role AS ENUM ('super_admin','admin','ustad','accounts_clerk');
+CREATE TYPE user_role AS ENUM ('super_admin','admin','ustad','accounts_clerk','student');
 CREATE TYPE app_lang  AS ENUM ('en','ur');
 
 CREATE TABLE users (
@@ -23,6 +23,7 @@ CREATE TABLE users (
   must_change_password BOOLEAN      NOT NULL DEFAULT TRUE,
   lang                 app_lang     NOT NULL DEFAULT 'en',
   is_active            BOOLEAN      NOT NULL DEFAULT TRUE,
+  student_ref_id       UUID,                                -- filled after students table is created
   created_at           TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
   updated_at           TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
@@ -286,3 +287,8 @@ INSERT INTO settings (key, value) VALUES
   ('default_fee',       '1500'),
   ('timezone',          'Asia/Karachi'),
   ('first_run_complete','false');
+
+-- ── FK added after students table exists ─────────────────────
+ALTER TABLE users
+  ADD CONSTRAINT fk_users_student_ref
+  FOREIGN KEY (student_ref_id) REFERENCES students(id) ON DELETE SET NULL;

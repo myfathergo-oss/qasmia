@@ -3,6 +3,8 @@ import { body, validationResult } from 'express-validator'
 import { query, queryOne } from '../db/index'
 import { authenticate, isAdminOrUstad, AuthRequest } from '../middleware/auth'
 
+const usePg = (process.env.DATABASE_URL ?? '').startsWith('postgresql://')
+
 export const progressRouter = Router()
 progressRouter.use(authenticate)
 
@@ -23,8 +25,18 @@ progressRouter.get('/', isAdminOrUstad, async (req: AuthRequest, res: Response) 
   if (classId)   { sql += ` AND p.class_id = $${i++}`;   params.push(classId) }
   if (date)      { sql += ` AND p.date = $${i++}`;        params.push(date) }
   if (req.user!.role === 'ustad') {
-    sql += ` AND p.class_id = ANY($${i++})`
-    params.push(req.user!.assignedClasses)
+    if (usePg) {
+      sql += ` AND p.class_id = ANY($${i++})`
+      params.push(req.user!.assignedClasses)
+    } else {
+      if (req.user!.assignedClasses.length > 0) {
+        const placeholders = req.user!.assignedClasses.map(() => `$${i++}`).join(',')
+        sql += ` AND p.class_id IN (${placeholders})`
+        params.push(...req.user!.assignedClasses)
+      } else {
+        sql += ` AND 1=0` // no classes assigned — return nothing
+      }
+    }
   }
   sql += ` ORDER BY p.date DESC, s.full_name LIMIT $${i++} OFFSET $${i++}`
   params.push(parseInt(pageSize), offset)

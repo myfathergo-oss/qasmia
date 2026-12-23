@@ -4,7 +4,8 @@ import { ChevronRight, ChevronLeft, Save, BookOpen } from 'lucide-react'
 import { useLang } from '../../context/LangContext'
 import { Student, QuranAssessment } from '../../types'
 import { todayISO } from '../../utils/helpers'
-import api from '../../utils/api'
+import { progressApi, studentsApi, classesApi } from '../../utils/api'
+import { useAuth } from '../../context/AuthContext'
 
 const mockStudents: Student[] = [
   { id:'s1', studentId:'QSM-001', fullName:'Muhammad Ali',  gender:'male', classId:'c1', enrollmentDate:'', enrollmentStatus:'active', guardianName:'', createdAt:'' },
@@ -63,29 +64,30 @@ function AssessmentPicker({
 
 export default function ProgressPage() {
   const { t } = useLang()
+  const { user } = useAuth()
   const [students, setStudents] = useState<Student[]>(mockStudents)
-  const [idx, setIdx] = useState(0)
-  const [date] = useState(todayISO())
-  const [saving, setSaving] = useState(false)
+  const [classId, setClassId]   = useState('')
+  const [idx, setIdx]   = useState(0)
+  const [date]          = useState(todayISO())
+  const [saving, setSaving]     = useState(false)
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set())
 
-  const { register, handleSubmit, watch, setValue, reset, formState: { errors } } = useForm<ProgressForm>({
-    defaultValues: {
-      sabaqAssessment: 'good',
-      sabqiCompleted: false,
-      sabqiAssessment: 'good',
-      manzilCompleted: false,
-      manzilAssessment: 'good',
-      tajweed: 'good',
-      mistakes: 0,
-    }
+  const { register, handleSubmit, watch, setValue, reset } = useForm<ProgressForm>({
+    defaultValues: { sabaqAssessment: 'good', sabqiCompleted: false, sabqiAssessment: 'good', manzilCompleted: false, manzilAssessment: 'good', tajweed: 'good', mistakes: 0 }
   })
 
   useEffect(() => {
-    api.get('/students?classId=c1')
-      .then(r => setStudents(r.data.data?.items ?? r.data.data ?? mockStudents))
-      .catch(() => setStudents(mockStudents))
+    classesApi.list().then(cls => {
+      if (cls.length > 0) setClassId(cls[0].id)
+    }).catch(() => {})
   }, [])
+
+  useEffect(() => {
+    if (!classId) return
+    studentsApi.list({ classId, status: 'active' })
+      .then(s => setStudents(s.length > 0 ? s : mockStudents))
+      .catch(() => setStudents(mockStudents))
+  }, [classId])
 
   const student = students[idx]
   const isSaved = savedIds.has(student?.id)
@@ -94,13 +96,9 @@ export default function ProgressPage() {
     if (!student) return
     setSaving(true)
     try {
-      await api.post('/quran-progress', { studentId: student.id, classId: 'c1', date, ...data })
+      await progressApi.save({ studentId: student.id, classId, date, ...data }, user!.id)
       setSavedIds(prev => new Set([...prev, student.id]))
-      // move to next student
-      if (idx < students.length - 1) {
-        setIdx(idx + 1)
-        reset()
-      }
+      if (idx < students.length - 1) { setIdx(idx + 1); reset() }
     } catch {
       alert(t('Failed to save progress.', 'پیشرفت محفوظ نہیں ہوئی۔'))
     } finally {

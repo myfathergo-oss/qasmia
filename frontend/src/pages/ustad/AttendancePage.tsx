@@ -3,7 +3,8 @@ import { Check, X, Clock, Calendar, Save } from 'lucide-react'
 import { useLang } from '../../context/LangContext'
 import { AttendanceStatus, Student } from '../../types'
 import { attendanceLabel, todayISO } from '../../utils/helpers'
-import api from '../../utils/api'
+import { attendanceApi, classesApi, studentsApi } from '../../utils/api'
+import { useAuth } from '../../context/AuthContext'
 
 type Row = { student: Student; status: AttendanceStatus; note: string }
 
@@ -18,8 +19,10 @@ const statusIcon: Record<string, React.ReactNode> = {
 
 export default function AttendancePage() {
   const { t } = useLang()
+  const { user } = useAuth()
   const [date, setDate]       = useState(todayISO())
-  const [classId, setClassId] = useState('c1')
+  const [classId, setClassId] = useState('')
+  const [classes, setClasses] = useState<{id:string;name:string}[]>([])
   const [rows, setRows]       = useState<Row[]>([])
   const [saving, setSaving]   = useState(false)
   const [saved, setSaved]     = useState(false)
@@ -27,17 +30,29 @@ export default function AttendancePage() {
   const [error, setError]     = useState('')
 
   useEffect(() => {
+    classesApi.list().then(cls => {
+      setClasses(cls)
+      if (cls.length > 0) setClassId(cls[0].id)
+    }).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    if (!classId) return
     setLoading(true)
     setError('')
-    api.get(`/students?classId=${classId}&status=active`)
-      .then(r => {
-        const students: Student[] = r.data.data?.items ?? r.data.data ?? []
-        setRows(students.map(s => ({ student: s, status: 'not_marked', note: '' })))
-        setSaved(false)
-      })
-      .catch(() => setError(t('Failed to load students. Check backend connection.', 'طلباء لوڈ نہیں ہوئے۔')))
-      .finally(() => setLoading(false))
-  }, [classId])
+    Promise.all([
+      studentsApi.list({ classId, status: 'active' }),
+      attendanceApi.get({ classId, date })
+    ]).then(([students, attData]) => {
+      setRows(students.map(s => {
+        const existing = attData.find((a: any) => a.student_id === s.id)
+        return { student: s, status: existing?.status ?? 'not_marked', note: existing?.note ?? '' }
+      }))
+      setSaved(false)
+    })
+    .catch(() => setError(t('Failed to load students.', 'طلباء لوڈ نہیں ہوئے۔')))
+    .finally(() => setLoading(false))
+  }, [classId, date])
 
   const setStatus = (id: string, status: AttendanceStatus) => {
     setRows(rows.map(r => r.student.id === id ? { ...r, status } : r))
@@ -52,11 +67,7 @@ export default function AttendancePage() {
   const handleSave = async () => {
     setSaving(true)
     try {
-      await api.post('/attendance/bulk', {
-        classId,
-        date,
-        records: rows.map(r => ({ studentId: r.student.id, status: r.status, note: r.note }))
-      })
+      await attendanceApi.saveBulk(classId, date, rows.map(r => ({ studentId: r.student.id, status: r.status, note: r.note })), user!.id)
       setSaved(true)
     } catch {
       alert(t('Failed to save attendance. Please try again.', 'حاضری محفوظ نہیں ہوئی۔'))
@@ -82,9 +93,7 @@ export default function AttendancePage() {
         <div className="flex-1 min-w-[140px]">
           <label className="text-xs font-semibold text-gray-400 block mb-1">{t('Class', 'کلاس')}</label>
           <select value={classId} onChange={e => setClassId(e.target.value)} className="input-field">
-            <option value="c1">Hifz Class A</option>
-            <option value="c2">Nazra Class B</option>
-            <option value="c3">Qaida Class</option>
+            {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
       </div>

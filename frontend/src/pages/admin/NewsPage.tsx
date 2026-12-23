@@ -5,7 +5,8 @@ import { Plus, Pin, EyeOff, ChevronRight } from 'lucide-react'
 import { useLang } from '../../context/LangContext'
 import { NewsPost } from '../../types'
 import { formatDate } from '../../utils/helpers'
-import api from '../../utils/api'
+import { newsApi } from '../../utils/api'
+import { useAuth } from '../../context/AuthContext'
 
 const catColors: Record<string, string> = {
   general: 'bg-gray-100 text-gray-600', exam: 'bg-purple-100 text-purple-700',
@@ -20,8 +21,8 @@ function NewsList() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    api.get('/news')
-      .then(r => setPosts(r.data.data?.items ?? r.data.data ?? []))
+    newsApi.list()
+      .then(items => setPosts(items as any))
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [])
@@ -73,6 +74,7 @@ function NewsList() {
 
 function CreatePost() {
   const { t } = useLang()
+  const { user } = useAuth()
   const navigate = useNavigate()
   const [saving, setSaving] = useState(false)
   const [error, setError]   = useState('')
@@ -81,8 +83,8 @@ function CreatePost() {
   const onSubmit = async (data: any) => {
     setSaving(true)
     setError('')
-    try { await api.post('/news', data); navigate('/news') }
-    catch (err: any) { setError(err?.response?.data?.message ?? t('Failed.', 'ناکام۔')) }
+    try { await newsApi.create(data, user!.id); navigate('/news') }
+    catch (err: any) { setError(err?.message ?? t('Failed.', 'ناکام۔')) }
     finally { setSaving(false) }
   }
 

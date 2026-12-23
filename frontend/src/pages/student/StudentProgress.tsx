@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { BookOpen, Star } from 'lucide-react'
 import { useLang } from '../../context/LangContext'
-import { QuranProgress, QuranAssessment } from '../../types'
+import { QuranAssessment } from '../../types'
 import { formatDate } from '../../utils/helpers'
-import api from '../../utils/api'
+import { studentApi } from '../../utils/api'
+import { useAuth } from '../../context/AuthContext'
 
 const assessmentBadge: Record<QuranAssessment, { en: string; ur: string; color: string }> = {
   excellent:      { en: 'Excellent',      ur: 'بہترین',        color: 'bg-green-100 text-green-700' },
@@ -11,20 +12,26 @@ const assessmentBadge: Record<QuranAssessment, { en: string; ur: string; color: 
   needs_revision: { en: 'Needs Revision', ur: 'نظرثانی درکار', color: 'bg-yellow-100 text-yellow-700' },
   not_prepared:   { en: 'Not Prepared',   ur: 'تیار نہیں',     color: 'bg-red-100 text-red-700' },
 }
+const getA = (key: any) => assessmentBadge[key as QuranAssessment] ?? assessmentBadge.good
 
 export default function StudentProgress() {
   const { t } = useLang()
-  const [records, setRecords] = useState<QuranProgress[]>([])
+  const { user } = useAuth()
+  const [records, setRecords] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [month, setMonth]     = useState(new Date().toISOString().slice(0, 7))
 
   useEffect(() => {
+    if (!user?.id) return
     setLoading(true)
-    api.get(`/student/my-progress?month=${month}`)
-      .then(r => setRecords(r.data.data ?? []))
-      .catch(() => setRecords([]))
-      .finally(() => setLoading(false))
-  }, [month])
+    studentApi.getProfile(user.id).then(prof => {
+      if (prof) return studentApi.getProgress(prof.id)
+      return []
+    }).then(data => {
+      setRecords((data as any[]).filter((r: any) => r.date?.startsWith(month)))
+    }).catch(() => setRecords([]))
+    .finally(() => setLoading(false))
+  }, [user?.id, month])
 
   return (
     <div className="space-y-4 max-w-lg mx-auto">
@@ -71,8 +78,8 @@ export default function StudentProgress() {
                     {rec.sabaqVerseStart && ` · ${t('Verses', 'آیات')} ${rec.sabaqVerseStart}–${rec.sabaqVerseEnd}`}
                   </p>
                   {rec.sabaqAssessment && (
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full mt-1 inline-block ${assessmentBadge[rec.sabaqAssessment].color}`}>
-                      {t(assessmentBadge[rec.sabaqAssessment].en, assessmentBadge[rec.sabaqAssessment].ur)}
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full mt-1 inline-block ${getA(rec.sabaqAssessment).color}`}>
+                      {t(getA(rec.sabaqAssessment).en, getA(rec.sabaqAssessment).ur)}
                     </span>
                   )}
                 </div>
@@ -88,8 +95,8 @@ export default function StudentProgress() {
                       <span className="text-[10px] text-green-600 font-semibold">✓ {t('Completed', 'مکمل')}</span>
                     )}
                     {rec.sabqiAssessment && (
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${assessmentBadge[rec.sabqiAssessment].color}`}>
-                        {t(assessmentBadge[rec.sabqiAssessment].en, assessmentBadge[rec.sabqiAssessment].ur)}
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${getA(rec.sabqiAssessment).color}`}>
+                        {t(getA(rec.sabqiAssessment).en, getA(rec.sabqiAssessment).ur)}
                       </span>
                     )}
                   </div>
@@ -127,8 +134,8 @@ export default function StudentProgress() {
                     </span>
                   )}
                   {rec.tajweed && (
-                    <span className={`px-2 py-1 rounded-lg font-semibold ${assessmentBadge[rec.tajweed].color}`}>
-                      {t('Tajweed', 'تجوید')}: {t(assessmentBadge[rec.tajweed].en, assessmentBadge[rec.tajweed].ur)}
+                    <span className={`px-2 py-1 rounded-lg font-semibold ${getA(rec.tajweed).color}`}>
+                      {t('Tajweed', 'تجوید')}: {t(getA(rec.tajweed).en, getA(rec.tajweed).ur)}
                     </span>
                   )}
                 </div>

@@ -2,38 +2,37 @@ import { useEffect, useState } from 'react'
 import { User, Phone, MapPin, BookOpen, Lock } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { useLang } from '../../context/LangContext'
-import { Student } from '../../types'
 import { formatDate } from '../../utils/helpers'
-import api from '../../utils/api'
+import { studentApi, authApi } from '../../utils/api'
+import { useAuth } from '../../context/AuthContext'
 
 export default function StudentProfile() {
   const { t } = useLang()
-  const [profile, setProfile] = useState<Student | null>(null)
+  const { user } = useAuth()
+  const [profile, setProfile] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-  const [changingPw, setChangingPw] = useState(false)
-  const [pwSaved, setPwSaved]       = useState(false)
-  const [pwError, setPwError]       = useState('')
+  const [pwSaved, setPwSaved] = useState(false)
+  const [pwError, setPwError] = useState('')
 
-  const { register, handleSubmit, watch, reset, formState: { errors } } = useForm<{
-    newPassword: string; confirmPassword: string
-  }>()
+  const { register, handleSubmit, watch, reset, formState: { errors } } = useForm<{ newPassword: string; confirmPassword: string }>()
 
   useEffect(() => {
-    api.get('/student/my-profile')
-      .then(r => setProfile(r.data.data))
+    if (!user?.id) return
+    studentApi.getProfile(user.id)
+      .then(setProfile)
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [])
+  }, [user?.id])
 
   const onChangePw = async (data: { newPassword: string; confirmPassword: string }) => {
     setPwError('')
     try {
-      await api.post('/auth/change-password', { newPassword: data.newPassword })
+      await authApi.changePassword(user!.id, data.newPassword)
       setPwSaved(true)
       reset()
       setTimeout(() => setPwSaved(false), 3000)
     } catch (err: any) {
-      setPwError(err?.response?.data?.message ?? t('Failed.', 'ناکام۔'))
+      setPwError(err?.message ?? t('Failed.', 'ناکام۔'))
     }
   }
 

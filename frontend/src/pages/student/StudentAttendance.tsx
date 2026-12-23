@@ -2,24 +2,31 @@ import { useEffect, useState } from 'react'
 import { useLang } from '../../context/LangContext'
 import { AttendanceRecord } from '../../types'
 import { attendanceLabel, formatDate } from '../../utils/helpers'
-import api from '../../utils/api'
+import { studentApi } from '../../utils/api'
+import { useAuth } from '../../context/AuthContext'
 
 export default function StudentAttendance() {
   const { t } = useLang()
-  const [records, setRecords]   = useState<AttendanceRecord[]>([])
-  const [loading, setLoading]   = useState(true)
-  const [month, setMonth]       = useState(new Date().toISOString().slice(0, 7))
+  const { user } = useAuth()
+  const [records, setRecords] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [month, setMonth]     = useState(new Date().toISOString().slice(0, 7))
 
   useEffect(() => {
+    if (!user?.id) return
     setLoading(true)
-    api.get(`/student/my-attendance?month=${month}`)
-      .then(r => setRecords(r.data.data ?? []))
-      .catch(() => setRecords([]))
-      .finally(() => setLoading(false))
-  }, [month])
+    studentApi.getProfile(user.id).then(prof => {
+      if (prof) return studentApi.getAttendance(prof.id)
+      return []
+    }).then(data => {
+      const filtered = data.filter((r: any) => r.date?.startsWith(month))
+      setRecords(filtered)
+    }).catch(() => setRecords([]))
+    .finally(() => setLoading(false))
+  }, [user?.id, month])
 
-  const presentDays = records.filter(r => r.status === 'present').length
-  const absentDays  = records.filter(r => r.status === 'absent').length
+  const presentDays = records.filter((r: any) => r.status === 'present').length
+  const absentDays  = records.filter((r: any) => r.status === 'absent').length
   const total       = records.length
   const pct         = total > 0 ? Math.round((presentDays / total) * 100) : 0
 
@@ -65,8 +72,8 @@ export default function StudentAttendance() {
         </div>
       ) : (
         <div className="space-y-2">
-          {records.map(rec => {
-            const lbl = attendanceLabel[rec.status]
+          {records.map((rec: any) => {
+            const lbl = attendanceLabel[rec.status as keyof typeof attendanceLabel] ?? { en: rec.status, ur: rec.status, color: 'bg-gray-100 text-gray-600' }
             return (
               <div key={rec.id} className="card flex items-center gap-3">
                 <div className="text-center w-12 flex-shrink-0">

@@ -5,7 +5,8 @@ import { Plus, ChevronRight, FileText, CheckCircle, Clock } from 'lucide-react'
 import { useLang } from '../../context/LangContext'
 import { Exam } from '../../types'
 import { formatDate } from '../../utils/helpers'
-import api from '../../utils/api'
+import { examsApi, classesApi } from '../../utils/api'
+import { useAuth } from '../../context/AuthContext'
 
 const catColors: Record<string, string> = {
   monthly: 'bg-blue-100 text-blue-700', term: 'bg-purple-100 text-purple-700',
@@ -19,8 +20,8 @@ function ExamList() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    api.get('/exams')
-      .then(r => setExams(r.data.data?.items ?? r.data.data ?? []))
+    examsApi.list()
+      .then(items => setExams(items))
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [])
@@ -68,16 +69,22 @@ function ExamList() {
 
 function CreateExam() {
   const { t } = useLang()
+  const { user } = useAuth()
   const navigate = useNavigate()
   const [saving, setSaving] = useState(false)
   const [error, setError]   = useState('')
+  const [classes, setClasses] = useState<{id:string;name:string}[]>([])
   const { register, handleSubmit } = useForm<any>()
+
+  useEffect(() => {
+    classesApi.list().then(setClasses).catch(() => {})
+  }, [])
 
   const onSubmit = async (data: any) => {
     setSaving(true)
     setError('')
-    try { await api.post('/exams', data); navigate('/exams') }
-    catch (err: any) { setError(err?.response?.data?.message ?? t('Failed.', 'ناکام۔')) }
+    try { await examsApi.create(data, user!.id); navigate('/exams') }
+    catch (err: any) { setError(err?.message ?? t('Failed.', 'ناکام۔')) }
     finally { setSaving(false) }
   }
 
@@ -106,9 +113,7 @@ function CreateExam() {
             <div>
               <label className="text-xs font-semibold text-gray-400 block mb-1">{t('Class', 'کلاس')}</label>
               <select {...register('classId')} className="input-field">
-                <option value="c1">Hifz Class A</option>
-                <option value="c2">Nazra Class B</option>
-                <option value="c3">Qaida Class</option>
+                {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
             <div>

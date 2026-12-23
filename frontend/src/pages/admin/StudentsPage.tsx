@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { Search, Plus, ChevronRight, Eye, EyeOff, User, Lock } from 'lucide-react'
 import { useLang } from '../../context/LangContext'
 import { Student } from '../../types'
-import api from '../../utils/api'
+import { studentsApi, classesApi } from '../../utils/api'
 
 // ── Student List ───────────────────────────────────────────────
 function StudentList() {
@@ -17,8 +17,8 @@ function StudentList() {
 
   useEffect(() => {
     setLoading(true)
-    api.get(`/students?status=${filter}`)
-      .then(r => setStudents(r.data.data?.items ?? r.data.data ?? []))
+    studentsApi.list({ status: filter })
+      .then(items => setStudents(items))
       .catch(() => setError(t('Failed to load students.', 'طلباء لوڈ نہیں ہوئے۔')))
       .finally(() => setLoading(false))
   }, [filter])
@@ -128,6 +128,11 @@ function AdmissionForm() {
   const [error, setError]     = useState('')
   const [showPw, setShowPw]   = useState(false)
   const [admitted, setAdmitted] = useState<{ studentId: string; fullName: string } | null>(null)
+  const [classes, setClasses] = useState<{id:string;name:string}[]>([])
+
+  useEffect(() => {
+    classesApi.list().then(cls => setClasses(cls)).catch(() => {})
+  }, [])
 
   const { register, handleSubmit, watch, formState: { errors } } = useForm<AdmissionFormData>()
 
@@ -135,7 +140,7 @@ function AdmissionForm() {
     setSaving(true)
     setError('')
     try {
-      const res = await api.post('/students', {
+      const student = await studentsApi.admit({
         fullName:         data.fullName,
         fullNameUrdu:     data.fullNameUrdu,
         dateOfBirth:      data.dateOfBirth,
@@ -147,14 +152,11 @@ function AdmissionForm() {
         guardianRelation: data.guardianRelation,
         address:          data.address,
         notes:            data.notes,
-        loginPassword:    data.loginPassword,   // backend will create user account
+        loginPassword:    data.loginPassword,
       })
-      setAdmitted({
-        studentId: res.data.data.student_id ?? res.data.data.studentId,
-        fullName:  res.data.data.full_name  ?? res.data.data.fullName,
-      })
+      setAdmitted({ studentId: student.studentId ?? student.student_id, fullName: student.fullName ?? student.full_name })
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? t('Failed to admit student.', 'داخلہ نہیں ہوا۔'))
+      setError(err?.message ?? t('Failed to admit student.', 'داخلہ نہیں ہوا۔'))
     } finally {
       setSaving(false)
     }
@@ -260,9 +262,7 @@ function AdmissionForm() {
               <label className="text-xs font-semibold text-gray-400 block mb-1">{t('Class *', 'کلاس *')}</label>
               <select {...register('classId', { required: t('Required', 'ضروری') })} className="input-field">
                 <option value="">-- {t('Select', 'منتخب کریں')} --</option>
-                <option value="c1">Hifz Class A</option>
-                <option value="c2">Nazra Class B</option>
-                <option value="c3">Qaida Class</option>
+                {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               {errors.classId && <p className="text-red-500 text-xs mt-1">{errors.classId.message}</p>}
             </div>

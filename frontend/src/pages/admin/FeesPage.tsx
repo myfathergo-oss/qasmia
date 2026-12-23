@@ -3,7 +3,8 @@ import { Routes, Route } from 'react-router-dom'
 import { DollarSign, AlertCircle, CheckCircle, Printer, Plus } from 'lucide-react'
 import { useLang } from '../../context/LangContext'
 import { FeeInvoice } from '../../types'
-import api from '../../utils/api'
+import { feesApi } from '../../utils/api'
+import { useAuth } from '../../context/AuthContext'
 
 const statusConfig: Record<string, { label: string; urdu: string; color: string; icon: React.ReactNode }> = {
   paid:    { label: 'Paid',    urdu: 'ادا شدہ',    color: 'text-green-600 bg-green-50',   icon: <CheckCircle size={14} /> },
@@ -14,6 +15,7 @@ const statusConfig: Record<string, { label: string; urdu: string; color: string;
 
 function FeesList() {
   const { t } = useLang()
+  const { user } = useAuth()
   const [invoices, setInvoices] = useState<FeeInvoice[]>([])
   const [filter, setFilter]     = useState<'all' | 'pending' | 'overdue' | 'paid'>('all')
   const [loading, setLoading]   = useState(true)
@@ -21,8 +23,8 @@ function FeesList() {
 
   useEffect(() => {
     setLoading(true)
-    api.get('/fees/invoices')
-      .then(r => setInvoices(r.data.data?.items ?? r.data.data ?? []))
+    feesApi.listInvoices()
+      .then(items => setInvoices(items as any))
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [])
@@ -37,7 +39,7 @@ function FeesList() {
     if (!amount || isNaN(parseFloat(amount))) return
     setMarking(inv.id)
     try {
-      await api.post(`/fees/invoices/${inv.id}/payments`, { amount: parseFloat(amount), method: 'cash' })
+      await feesApi.recordPayment(inv.id, { amount: parseFloat(amount), method: 'cash' }, user!.id)
       const paid = parseFloat(amount)
       setInvoices(prev => prev.map(i => i.id === inv.id ? {
         ...i,

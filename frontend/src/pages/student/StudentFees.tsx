@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle, AlertCircle, Printer } from 'lucide-react'
 import { useLang } from '../../context/LangContext'
-import { FeeInvoice } from '../../types'
-import api from '../../utils/api'
+import { studentApi } from '../../utils/api'
+import { useAuth } from '../../context/AuthContext'
 
 const statusConfig: Record<string, { label: string; ur: string; color: string; icon: React.ReactNode }> = {
   paid:    { label: 'Paid',    ur: 'ادا شدہ',    color: 'text-green-600 bg-green-50',   icon: <CheckCircle size={16} /> },
@@ -13,15 +13,19 @@ const statusConfig: Record<string, { label: string; ur: string; color: string; i
 
 export default function StudentFees() {
   const { t } = useLang()
-  const [invoices, setInvoices] = useState<FeeInvoice[]>([])
+  const { user } = useAuth()
+  const [invoices, setInvoices] = useState<any[]>([])
   const [loading, setLoading]   = useState(true)
 
   useEffect(() => {
-    api.get('/student/my-fees')
-      .then(r => setInvoices(r.data.data ?? []))
-      .catch(() => setInvoices([]))
-      .finally(() => setLoading(false))
-  }, [])
+    if (!user?.id) return
+    studentApi.getProfile(user.id).then(prof => {
+      if (prof) return studentApi.getFees(prof.id)
+      return []
+    }).then(data => setInvoices(data as any[]))
+    .catch(() => setInvoices([]))
+    .finally(() => setLoading(false))
+  }, [user?.id])
 
   const totalPaid = invoices.reduce((s, i) => s + i.paidAmount, 0)
   const totalDue  = invoices.reduce((s, i) => s + i.balanceDue, 0)
@@ -75,7 +79,7 @@ export default function StudentFees() {
 
                 {/* Fee items */}
                 <div className="space-y-1">
-                  {inv.items?.map(item => (
+                  {inv.items?.map((item: any) => (
                     <div key={item.id} className="flex justify-between text-xs">
                       <span className="text-gray-500">{item.description}</span>
                       <span className="font-semibold">Rs {item.amount.toLocaleString()}</span>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Plus, Users, BookOpen } from 'lucide-react'
 import { useLang } from '../../context/LangContext'
 import { Class } from '../../types'
-import api from '../../utils/api'
+import { classesApi } from '../../utils/api'
 
 const typeColors: Record<string, string> = {
   hifz: 'bg-qasmia-navy', nazra: 'bg-qasmia-pink', qaida: 'bg-purple-500',
@@ -16,8 +16,8 @@ export default function ClassesPage() {
   const [error, setError]     = useState('')
 
   useEffect(() => {
-    api.get('/classes')
-      .then(r => setClasses(r.data.data ?? []))
+    classesApi.list()
+      .then(r => setClasses(r as any))
       .catch(() => setError(t('Failed to load classes.', 'کلاسز لوڈ نہیں ہوئیں۔')))
       .finally(() => setLoading(false))
   }, [])

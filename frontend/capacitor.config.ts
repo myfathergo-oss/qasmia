@@ -4,12 +4,10 @@ const config: CapacitorConfig = {
   appId:    'com.madrasa.qasmia',
   appName:  'Qasmia',
   webDir:   'dist',
-  server: {
-    url: 'http://192.168.100.13:3001',
-    cleartext: true,
-  },
+  // No server.url — app runs from bundled dist files
+  // All API calls go directly to Supabase
   android: {
-    allowMixedContent: true,
+    allowMixedContent: false,
     backgroundColor: '#26346F',
   },
   plugins: {
